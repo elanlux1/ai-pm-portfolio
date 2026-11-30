@@ -20,6 +20,7 @@ Manual test run ─────────────────────�
          -> Gemini 3.5 Flash-Lite (temp 0, prompt v3, 1 call/review, 3 attempts)
               ├─ ok  -> Validate JSON (invalid = needs_check = urgent)
               │          ├─> Log classification (data table, no names, no review text)
+              │          │      └─> Trace to Google Sheet (append-or-update on review_id)
               │          └─> Urgent or needs_check, and ≤ 14 days?
               │                 └─ yes -> Café open now?
               │                      ├─ yes -> one message per recipient
@@ -37,17 +38,21 @@ Opening hours: Mon–Sat 08:00–20:00, Sun 09:00–15:00. Night alerts are held
 | Resource | Purpose |
 |---|---|
 | Data table `cafe_sol_mock_reviews` | Mock Google review source (golden-set reviews). Swap this one node for the Google Business Profile API later |
-| Data table `cafe_sol_review_log` | Log per review: ID, category, reasons, topics, flags, timestamps, alert status. **No customer names or review text** (D9) |
+| Data table `cafe_sol_review_log` | Working log used for dedupe: ID, category, reasons, topics, flags, timestamps, alert status. **No customer names or review text** |
+| Google Sheet "Café Sol" (first tab) | The human-readable trace log (D9). Same 17 columns, one row per review, updated in place when the alert status changes. Fed by Log Classification, Log Alert Status and Log AI Failure. A Sheets outage never blocks alerting (node continues on error) |
 | Data table `cafe_sol_held_alerts` | Alerts waiting for opening time |
-| Credentials | Google Gemini (own API key), Telegram bot, Gmail |
+| Credentials | Google Gemini (own API key), Telegram bot, Gmail, Google Sheets |
+
+> The `Trace to Google Sheet` node was added in n8n after `a-ingest-classify.workflow.ts` was exported, so it is not in that file yet. The live workflow in n8n is the source of truth.
 
 ## Going live checklist
 
-1. Set the two Gmail recipient fields ("Laura's email address") in workflow A and the operator email in workflow D.
-2. Publish workflow D, then set it as workflow A's error workflow (Settings → Error workflow).
-3. Set `Config.dry_run` to `false` in workflow A.
-4. Publish workflow A so the schedule starts.
+1. ✅ Email recipients set in workflows A and D (demo: the operator's own address).
+2. ✅ Workflow D published and linked as workflow A's error workflow.
+3. ✅ Google Sheet trace log connected and tested.
+4. ⏳ Set `Config.dry_run` to `false` in workflow A.
+5. ⏳ Publish workflow A so the schedule starts.
 
 ## Not in this MVP
 
-B ("✅ On it" button, 4 h reminder, 6 h escalation), C (weekly summaries, Thu 13:00 Jordi / Sun evening Laura), draft replies (separate AI call with its own eval), Google Business Profile API source, Google Sheet log (D9; uses an n8n data table for now).
+B ("✅ On it" button, 4 h reminder, 6 h escalation), C (weekly summaries, Thu 13:00 Jordi / Sun evening Laura), draft replies (separate AI call with its own eval), Google Business Profile API source.
