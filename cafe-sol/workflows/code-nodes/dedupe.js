@@ -5,11 +5,22 @@
 // 4) Remove emails and phone numbers before any AI call (GDPR guardrail).
 // 5) Oldest first, cap the run (max_per_run) and number the batches of batch_size
 //    (Gemini limit: 14 calls per minute; the main workflow waits 1 min between batches).
-const cfg = $('Config').first().json;
+// Two sources: the schedule path (Config -> Get Mock Reviews) and the
+// "Incoming reviews" Sheets trigger path (Map Incoming Rows), which skips Config.
+function readConfig() {
+  try { if ($('Config').isExecuted) return $('Config').first().json; } catch (e) {}
+  const o = {};
+  for (const a of (($('Config').params.assignments || {}).assignments || [])) o[a.name] = a.value;
+  return o;
+}
+function ran(name) {
+  try { return $(name).isExecuted; } catch (e) { return false; }
+}
+const cfg = readConfig();
 const BATCH = Number(cfg.batch_size) || 14;
 const MAX = Number(cfg.max_per_run) || 280;
 
-const reviews = $('Get Mock Reviews').all().map(i => i.json);
+const reviews = (ran('Map Incoming Rows') ? $('Map Incoming Rows') : $('Get Mock Reviews')).all().map(i => i.json);
 const logRows = $('Get Review Log').all().map(i => i.json).filter(r => r && r.review_id);
 
 const logById = {};

@@ -23,6 +23,7 @@ Personal data and account-specific IDs are scrubbed from this public repo. Repla
 | `YOUR_TABLE_ID` | n8n data table IDs (mock reviews, review log, held alerts) | A, B |
 | `YOUR_CREDENTIAL_ID` | n8n credential IDs (Gemini, Telegram, Gmail, Sheets) | A, B, D |
 | `YOUR_SUBWORKFLOW_ID` | ID of workflow B once imported | A: both *Execute Sub-workflow* nodes |
+| `YOUR_INCOMING_SHEET_ID` | The separate, read-only "Incoming reviews" spreadsheet | A: *New Row in Incoming Reviews* (also pick the tab) |
 
 Chat IDs are never put on items, logs or the sheet. Only the Telegram node holds them.
 
@@ -32,13 +33,18 @@ Chat IDs are never put on items, logs or the sheet. Only the Telegram node holds
 Schedule (every 30 min, 07:00–21:00 Europe/Madrid) ─┐
 Manual test run ────────────────────────────────────┴─> Config (dry_run, batch_size 14, max_per_run 280)
    ├─> Get held alerts -> release if café is open -> B (kind = send)
-   └─> Get mock reviews -> Get review log -> Dedupe + age + strip email/phone
+   └─> Get mock reviews ─────────────────────────┐
+Sheets trigger: row added in "Incoming reviews"   │
+(polls every minute, read-only)                  │
+   └─> Map incoming rows ────────────────────────┴─> Get review log -> Dedupe + age + strip email/phone
          -> oldest first, cap 280 per run (rest waits for the next poll), number batches
          -> Loop over 14 reviews
               -> B (kind = review), waits until the batch is fully processed
               -> Last batch? yes -> done
                              no  -> Wait 1 minute -> next 14
 ```
+
+**Incoming reviews sheet:** a separate spreadsheet with columns `review_id, review_text, rating, review_date`. The Google Sheets Trigger (event *Row added*, polled every minute) only reads it; nothing in these workflows writes to it. *Map Incoming Rows* turns each row into the same shape as *Get Mock Reviews*: an empty `review_date` (or one it cannot read) becomes now, an empty `review_id` becomes a stable `IN-<row>-<hash>`, and blank rows are skipped. Dedupe then skips anything already in the log, so a re-sent row is never processed twice. The trigger path does not run *Config*; Dedupe reads Config's parameters directly, so `dry_run` stays a single switch. Traces still go to the Cafe-sole sheet.
 
 **Why batches of 14:** the Gemini plan allows about 15 requests per minute and every review is its own call (prompt v3 unchanged), so at most 14 reviews go to Gemini per minute. Each batch is logged and alerted before the next starts, so an urgent review in batch 1 is not held up by the backlog. A normal poll has 0–2 new reviews and never waits; batching matters for the 90-day first run and for catching up after an outage. The 280 cap (20 batches, about 20 minutes) keeps a run shorter than the 30-minute poll interval, so two runs never pick up the same reviews.
 
@@ -68,7 +74,8 @@ Opening hours: Mon–Sat 08:00–20:00, Sun 09:00–15:00.
 | Data table `cafe_sol_review_log` | Working log used for dedupe: ID, batch_no, labels, flags, timestamps, alert status. No customer names or review text |
 | Data table `cafe_sol_held_alerts` | Alerts waiting for opening time |
 | Google Sheet (first tab) | The human-readable trace log (D9): 18 columns incl. `batch_no`, one row per review, updated in place |
-| Credentials | Google Gemini, Telegram bot, Gmail, Google Sheets |
+| Spreadsheet "Incoming reviews" | Read-only review source for the Sheets trigger |
+| Credentials | Google Gemini, Telegram bot, Gmail, Google Sheets, Google Sheets Trigger (separate credential type) |
 
 ## Not in this MVP
 

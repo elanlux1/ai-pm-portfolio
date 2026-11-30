@@ -127,7 +127,7 @@ const dedupe = node({
   version: 2,
   config: {
     name: 'Dedupe, Add Facts & Strip PII',
-    parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode: "// Facts come from code, judgements from the AI (PRD §12).\n// 1) Drop duplicate review IDs inside this batch.\n// 2) Skip reviews already in the log (except ones whose AI call failed: retry those).\n// 3) Compute age_days from posted_at.\n// 4) Remove emails and phone numbers before any AI call (GDPR guardrail).\n// 5) Oldest first, cap the run (max_per_run) and number the batches of batch_size\n//    (Gemini limit: 14 calls per minute; the main workflow waits 1 min between batches).\nconst cfg = $('Config').first().json;\nconst BATCH = Number(cfg.batch_size) || 14;\nconst MAX = Number(cfg.max_per_run) || 280;\n\nconst reviews = $('Get Mock Reviews').all().map(i => i.json);\nconst logRows = $('Get Review Log').all().map(i => i.json).filter(r => r && r.review_id);\n\nconst logById = {};\nfor (const r of logRows) logById[r.review_id] = r;\n\nconst stripPii = (t) => String(t ?? '')\n  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email removed]')\n  .replace(/(?:\\+|00)?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 9 ? '[phone removed]' : m));\n\nconst nowMs = Date.now();\nconst seen = new Set();\nconst todo = [];\n\nfor (const r of reviews) {\n  const id = String(r.review_id ?? '').trim();\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n\n  const prior = logById[id];\n  if (prior && prior.alert_status !== 'ai_failed') continue;\n\n  const postedMs = new Date(r.posted_at).getTime();\n  // Unknown date: treat as today (safe default: it can still alert).\n  const ageDays = Number.isFinite(postedMs) ? Math.max(0, Math.floor((nowMs - postedMs) / 86400000)) : 0;\n\n  todo.push({\n    review_id: id,\n    rating: Number(r.rating),\n    posted_at: r.posted_at,\n    posted_ms: Number.isFinite(postedMs) ? postedMs : nowMs,\n    age_days: ageDays,\n    google_url: r.google_url ?? '',\n    review_text_clean: stripPii(r.review_text),\n    prior_fail_count: prior ? Number(prior.ai_fail_count ?? 0) : 0,\n  });\n}\n\n// Oldest first, so nothing is starved; anything over the cap waits for the next poll.\ntodo.sort((a, b) => a.posted_ms - b.posted_ms);\nconst thisRun = todo.slice(0, MAX);\n\nreturn thisRun.map((r, idx) => {\n  const { posted_ms, ...rest } = r;\n  return {\n    json: {\n      ...rest,\n      kind: 'review',\n      batch_no: Math.floor(idx / BATCH) + 1,\n      dry_run: cfg.dry_run === true,\n      deferred_to_next_poll: Math.max(0, todo.length - MAX),\n    },\n  };\n});\n" },
+    parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode: "// Facts come from code, judgements from the AI (PRD §12).\n// 1) Drop duplicate review IDs inside this batch.\n// 2) Skip reviews already in the log (except ones whose AI call failed: retry those).\n// 3) Compute age_days from posted_at.\n// 4) Remove emails and phone numbers before any AI call (GDPR guardrail).\n// 5) Oldest first, cap the run (max_per_run) and number the batches of batch_size\n//    (Gemini limit: 14 calls per minute; the main workflow waits 1 min between batches).\n// Two sources: the schedule path (Config -> Get Mock Reviews) and the\n// \"Incoming reviews\" Sheets trigger path (Map Incoming Rows), which skips Config.\nfunction readConfig() {\n  try { if ($('Config').isExecuted) return $('Config').first().json; } catch (e) {}\n  const o = {};\n  for (const a of (($('Config').params.assignments || {}).assignments || [])) o[a.name] = a.value;\n  return o;\n}\nfunction ran(name) {\n  try { return $(name).isExecuted; } catch (e) { return false; }\n}\nconst cfg = readConfig();\nconst BATCH = Number(cfg.batch_size) || 14;\nconst MAX = Number(cfg.max_per_run) || 280;\n\nconst reviews = (ran('Map Incoming Rows') ? $('Map Incoming Rows') : $('Get Mock Reviews')).all().map(i => i.json);\nconst logRows = $('Get Review Log').all().map(i => i.json).filter(r => r && r.review_id);\n\nconst logById = {};\nfor (const r of logRows) logById[r.review_id] = r;\n\nconst stripPii = (t) => String(t ?? '')\n  .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/gi, '[email removed]')\n  .replace(/(?:\\+|00)?\\d[\\d\\s().-]{7,}\\d/g, (m) => (m.replace(/\\D/g, '').length >= 9 ? '[phone removed]' : m));\n\nconst nowMs = Date.now();\nconst seen = new Set();\nconst todo = [];\n\nfor (const r of reviews) {\n  const id = String(r.review_id ?? '').trim();\n  if (!id || seen.has(id)) continue;\n  seen.add(id);\n\n  const prior = logById[id];\n  if (prior && prior.alert_status !== 'ai_failed') continue;\n\n  const postedMs = new Date(r.posted_at).getTime();\n  // Unknown date: treat as today (safe default: it can still alert).\n  const ageDays = Number.isFinite(postedMs) ? Math.max(0, Math.floor((nowMs - postedMs) / 86400000)) : 0;\n\n  todo.push({\n    review_id: id,\n    rating: Number(r.rating),\n    posted_at: r.posted_at,\n    posted_ms: Number.isFinite(postedMs) ? postedMs : nowMs,\n    age_days: ageDays,\n    google_url: r.google_url ?? '',\n    review_text_clean: stripPii(r.review_text),\n    prior_fail_count: prior ? Number(prior.ai_fail_count ?? 0) : 0,\n  });\n}\n\n// Oldest first, so nothing is starved; anything over the cap waits for the next poll.\ntodo.sort((a, b) => a.posted_ms - b.posted_ms);\nconst thisRun = todo.slice(0, MAX);\n\nreturn thisRun.map((r, idx) => {\n  const { posted_ms, ...rest } = r;\n  return {\n    json: {\n      ...rest,\n      kind: 'review',\n      batch_no: Math.floor(idx / BATCH) + 1,\n      dry_run: cfg.dry_run === true,\n      deferred_to_next_poll: Math.max(0, todo.length - MAX),\n    },\n  };\n});\n" },
     position: [960, 400]
   },
   output: [{ review_id: 'GS-03', rating: 1, posted_at: '2026-11-27T08:00:00.000Z', age_days: 3, google_url: '', review_text_clean: 'Encontré un pelo en mi croissant. Asqueroso.', prior_fail_count: 0, kind: 'review', batch_no: 1, dry_run: true, deferred_to_next_poll: 0 }]
@@ -184,6 +184,36 @@ const doneNote = node({
   output: [{}]
 });
 
+const incomingTrigger = trigger({
+  type: 'n8n-nodes-base.googleSheetsTrigger',
+  version: 1,
+  config: {
+    name: 'New Row in Incoming Reviews',
+    notes: "Read-only source. Separate spreadsheet 'Incoming reviews' (not Cafe-sole). Columns: review_id, review_text, rating, review_date.",
+    parameters: {
+      pollTimes: { item: [ { mode: 'everyMinute' } ] },
+      authentication: 'triggerOAuth2',
+      documentId: { __rl: true, mode: 'id', value: 'YOUR_INCOMING_SHEET_ID', cachedResultName: 'Incoming reviews' },
+      sheetName: { __rl: true, mode: 'list', value: '' },
+      event: 'rowAdded',
+      options: { valueRender: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' }
+    },
+    position: [0, 640]
+  },
+  output: [{ row_number: 2, review_id: 'IR-001', review_text: 'Found a hair in my soup.', rating: 1, review_date: '29/11/2026 18:30' }]
+});
+
+const mapIncoming = node({
+  type: 'n8n-nodes-base.code',
+  version: 2,
+  config: {
+    name: 'Map Incoming Rows',
+    parameters: { mode: 'runOnceForAllItems', language: 'javaScript', jsCode: "// Map rows from the \"Incoming reviews\" spreadsheet (read-only: this workflow never writes to it)\n// to the same shape as Get Mock Reviews: review_id, review_text, rating, posted_at, google_url.\n// - review_date empty or unreadable -> now\n// - review_id empty -> generated, stable per row: IN-<row>-<hash of text|date|rating>\nconst now = DateTime.now().setZone('Europe/Madrid');\n\nfunction parseDate(v) {\n  if (v === undefined || v === null || String(v).trim() === '') return null;\n  if (typeof v === 'number' && Number.isFinite(v)) {\n    // Google Sheets serial date (days since 1899-12-30)\n    return new Date(Math.round((v - 25569) * 86400000)).toISOString();\n  }\n  const s = String(v).trim();\n  const dmy = s.match(/^(\\d{1,2})[\\/.\\-](\\d{1,2})[\\/.\\-](\\d{4})(?:[ T](\\d{1,2}):(\\d{2}))?$/);\n  if (dmy) {\n    const dt = DateTime.fromObject(\n      { year: +dmy[3], month: +dmy[2], day: +dmy[1], hour: +(dmy[4] || 0), minute: +(dmy[5] || 0) },\n      { zone: 'Europe/Madrid' },\n    );\n    if (dt.isValid) return dt.toUTC().toISO();\n  }\n  const iso = DateTime.fromISO(s, { zone: 'Europe/Madrid' });\n  if (iso.isValid) return iso.toUTC().toISO();\n  const ms = Date.parse(s);\n  return Number.isFinite(ms) ? new Date(ms).toISOString() : null;\n}\n\nfunction hash(str) {\n  let h = 0x811c9dc5;\n  for (let i = 0; i < str.length; i++) {\n    h ^= str.charCodeAt(i);\n    h = Math.imul(h, 0x01000193) >>> 0;\n  }\n  return h.toString(16).padStart(8, '0');\n}\n\nconst out = [];\n$input.all().forEach((item, idx) => {\n  const r = item.json;\n  const rawId = String(r.review_id ?? '').trim();\n  const text = String(r.review_text ?? '');\n  if (!rawId && !text.trim()) return; // blank row\n  const date = parseDate(r.review_date);\n  const rating = Number(r.rating);\n  out.push({\n    json: {\n      review_id: rawId || 'IN-' + (r.row_number ?? idx) + '-' + hash(text + '|' + String(r.review_date ?? '') + '|' + String(r.rating ?? '')),\n      review_text: text,\n      rating: Number.isFinite(rating) ? rating : null,\n      posted_at: date || now.toUTC().toISO(),\n      google_url: '',\n      review_id_generated: !rawId,\n      review_date_defaulted: !date,\n    },\n    pairedItem: { item: idx },\n  });\n});\nreturn out;\n" },
+    position: [480, 640]
+  },
+  output: [{ review_id: 'IR-001', review_text: 'Found a hair in my soup.', rating: 1, posted_at: '2026-11-29T17:30:00.000Z', google_url: '', review_id_generated: false, review_date_defaulted: false }]
+});
+
 const noteOverview = sticky('## Café Sol Review Radar: Ingest & classify (MVP)\n\nPRD v0.7 · prompt v3 · Gemini 3.5 Flash-Lite, temp 0, 1 call per review.\n\n1. Poll every 30 min, 07:00-21:00 Europe/Madrid\n2. Release held night alerts once the café opens\n3. Fetch -> dedupe -> strip emails/phones -> oldest first, max 280 per run\n4. Loop: 14 reviews -> Process batch sub-workflow -> wait 1 min (skipped after the last batch)\n\n**Safety:** Config.dry_run = true -> nothing is sent.', [], { color: 4, position: [-40, -420], width: 520, height: 340 });
 
 export default workflow('cafe-sol-ingest-v2', 'Café Sol · Review Radar · Ingest & classify')
@@ -199,6 +229,8 @@ export default workflow('cafe-sol-ingest-v2', 'Café Sol · Review Radar · Inge
   .to(sendHeld)
   .add(config)
   .to(getMock.to(getLog.to(dedupe)))
+  .add(incomingTrigger)
+  .to(mapIncoming.to(getLog))
   .add(dedupe)
   .to(loop
     .onDone(doneNote)
