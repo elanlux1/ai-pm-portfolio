@@ -1,6 +1,6 @@
 # Café Sol Review Radar: n8n workflows (MVP)
 
-Built to PRD v0.7 (`../docs/01-opportunity.md`) with prompt v3 (`../prompts/prompt.md`, copied word for word into the Gemini node's system message). Model: Gemini 3.5 Flash-Lite, temperature 0, one call per review.
+Built to PRD v0.7 (`../docs/01-PRD.0.4.md`) with prompt v3 (`../prompts/prompt.md`, copied word for word into the Gemini node's system message). Model: Gemini 3.5 Flash-Lite, temperature 0, one call per review.
 
 | File | n8n workflow | Status |
 |---|---|---|
