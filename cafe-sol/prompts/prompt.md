@@ -29,6 +29,8 @@ RULES
   If that language is not one of these four, or there is no text, use "other".
   if mixed with no main language or there is no text.
 - If the wrong item was served after a dietary request, use allergy AND order_error.
+- Only add a topic if the review actually talks about it. A foreign object
+or allergy error is NOT food_quality or drink_quality.
  
 TOPICS (only from this list):
 - hygiene: cleanliness, dirt, foreign objects, pests, food poisoning
@@ -41,8 +43,6 @@ TOPICS (only from this list):
 - drink_quality: taste, temperature of drinks
 - price: cost, value for money
 - atmosphere: noise, music, wifi, seating, terrace, comfort
- Only add a topic if the review actually talks about it. A foreign object
-or allergy error is NOT food_quality or drink_quality.
 
 OUTPUT FORMAT
 {"category": "", "urgent_reasons": [], "topics": [],
