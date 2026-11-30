@@ -1,11 +1,15 @@
 // Parse and validate the model's JSON against the PRD §12 output spec.
 // Invalid output => needs_check = true => treated as urgent (safe default).
+// Consistency check (category is never changed):
+//   routine  + hygiene/allergy topic => needs_check = true, flag urgent_topic_not_urgent
+//   positive + hygiene/allergy topic => flag urgent_topic_positive only (prompt rule R4)
 const CATS = ['urgent', 'routine', 'positive'];
 const REASONS = ['hygiene', 'allergy', 'staff_identified'];
 const TOPICS = ['hygiene', 'allergy', 'service_speed', 'order_error', 'staff_attitude', 'staff_praise', 'food_quality', 'drink_quality', 'price', 'atmosphere'];
 const LANGS = ['es', 'ca', 'en', 'fr', 'other'];
 const MODEL = 'models/gemini-3.5-flash-lite';
 const PROMPT_VERSION = 'v3';
+const URGENT_TOPICS = ['hygiene', 'allergy'];
 
 const now = DateTime.now().setZone('Europe/Madrid');
 
@@ -96,7 +100,13 @@ for (let i = 0; i < items.length; i++) {
     ? parsed
     : { category: 'urgent', urgent_reasons: [], topics: [], staff_identified: false, language: 'other', summary: '', needs_check: true };
 
-  const needsCheck = c.needs_check === true || !valid;
+  const urgentTopic = valid && c.topics.some((t) => URGENT_TOPICS.includes(t));
+  const consistencyFlag = !urgentTopic ? ''
+    : c.category === 'routine' ? 'urgent_topic_not_urgent'
+    : c.category === 'positive' ? 'urgent_topic_positive'
+    : '';
+
+  const needsCheck = c.needs_check === true || !valid || consistencyFlag === 'urgent_topic_not_urgent';
   const effectiveUrgent = c.category === 'urgent' || needsCheck;
   const recent = src.age_days <= 14;
   const isAlert = effectiveUrgent && recent;
@@ -117,6 +127,7 @@ for (let i = 0; i < items.length; i++) {
     language: c.language,
     summary: c.summary,
     needs_check: needsCheck,
+    consistency_flag: consistencyFlag,
     parse_error: !valid,
     validation_errors: errs,
     raw_model_output: valid ? '' : String(raw).slice(0, 500),

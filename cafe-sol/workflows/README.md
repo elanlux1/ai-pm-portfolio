@@ -52,7 +52,9 @@ Sheets trigger: row added in "Incoming reviews"   │
 
 ```
 When called -> Review or held message?
-  review -> Gemini 3.5 Flash-Lite (3 attempts) -> Validate JSON (invalid = needs_check = urgent)
+  review -> Gemini 3.5 Flash-Lite (3 attempts) -> Validate JSON (invalid = needs_check = urgent;
+              routine + hygiene/allergy topic = needs_check, flag urgent_topic_not_urgent;
+              positive + hygiene/allergy topic = flag urgent_topic_positive only)
               ├─> Log classification -> trace to Google Sheet
               └─> Urgent or needs_check, and ≤ 14 days?
                     └─ yes -> Café open now?
@@ -71,9 +73,9 @@ Opening hours: Mon–Sat 08:00–20:00, Sun 09:00–15:00.
 | Resource | Purpose |
 |---|---|
 | Data table `cafe_sol_mock_reviews` | Mock Google review source (golden-set reviews). Swap the *Get Mock Reviews* node for the Google Business Profile API later |
-| Data table `cafe_sol_review_log` | Working log used for dedupe: ID, batch_no, labels, flags, timestamps, alert status. No customer names or review text |
+| Data table `cafe_sol_review_log` | Working log used for dedupe: ID, batch_no, labels, flags (incl. consistency_flag), timestamps, alert status. No customer names or review text |
 | Data table `cafe_sol_held_alerts` | Alerts waiting for opening time |
-| Google Sheet (first tab) | The human-readable trace log (D9): 18 columns incl. `batch_no`, one row per review, updated in place |
+| Google Sheet (first tab) | The human-readable trace log (D9): 19 columns incl. `batch_no` and `consistency_flag`, one row per review, updated in place |
 | Spreadsheet "Incoming reviews" | Read-only review source for the Sheets trigger |
 | Credentials | Google Gemini, Telegram bot, Gmail, Google Sheets, Google Sheets Trigger (separate credential type) |
 
