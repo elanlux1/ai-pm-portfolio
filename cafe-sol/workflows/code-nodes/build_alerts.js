@@ -1,10 +1,10 @@
 // One Telegram message per recipient.
+// Chat IDs are never put on items: the Telegram node reads them from Config by recipient name.
 // Mon + Tue: Jordi AND Laura (decision D2). Other days: Jordi only.
-const cfg = $('Config').first().json;
 const now = DateTime.now().setZone('Europe/Madrid');
 
-const recipients = [{ name: 'Jordi', chat_id: String(cfg.jordi_chat_id) }];
-if (now.weekday === 1 || now.weekday === 2) recipients.push({ name: 'Laura', chat_id: String(cfg.laura_chat_id) });
+const recipients = [{ name: 'Jordi' }];
+if (now.weekday === 1 || now.weekday === 2) recipients.push({ name: 'Laura' });
 const names = recipients.map((r) => r.name).join(', ');
 
 const out = [];
@@ -13,7 +13,6 @@ $input.all().forEach((item, i) => {
     out.push({
       json: {
         review_id: item.json.review_id,
-        chat_id: r.chat_id,
         recipient_name: r.name,
         recipients: names,
         source: 'new',

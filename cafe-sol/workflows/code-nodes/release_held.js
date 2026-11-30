@@ -1,7 +1,7 @@
 // Night alerts are held until opening time (PRD §5).
+// Chat IDs are never put on items: the Telegram node reads them from Config by recipient name.
 // Runs on every poll: if the café is open now, release every held alert.
 // Recipients follow the day of sending (Mon + Tue: Jordi AND Laura).
-const cfg = $('Config').first().json;
 const now = DateTime.now().setZone('Europe/Madrid');
 
 function isOpen(dt) {
@@ -11,8 +11,8 @@ function isOpen(dt) {
 }
 if (!isOpen(now)) return [];
 
-const recipients = [{ name: 'Jordi', chat_id: String(cfg.jordi_chat_id) }];
-if (now.weekday === 1 || now.weekday === 2) recipients.push({ name: 'Laura', chat_id: String(cfg.laura_chat_id) });
+const recipients = [{ name: 'Jordi' }];
+if (now.weekday === 1 || now.weekday === 2) recipients.push({ name: 'Laura' });
 const names = recipients.map((r) => r.name).join(', ');
 
 const out = [];
@@ -22,7 +22,6 @@ $input.all().forEach((item, i) => {
     out.push({
       json: {
         review_id: item.json.review_id,
-        chat_id: r.chat_id,
         recipient_name: r.name,
         recipients: names,
         source: 'held',
