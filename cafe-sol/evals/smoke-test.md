@@ -48,4 +48,22 @@ Topic differences (informational): GS-02 returned `allergy` only (golden: `aller
 2. **Fallback model.** The PRD asks for a fallback model. To keep the evals valid, the build retries the same model (3 attempts) and then emails Laura the raw review. A different fallback model would need its own eval.
 3. **Telegram retry count.** "Retry 3 times" is implemented as 4 attempts (1 + 3 retries), then email Laura.
 4. **Log storage. Resolved.** Traces are written to the Café Sol Google Sheet (D9), with the n8n data table kept as the working store for dedupe. The 12 reviews already processed were backfilled. Tested with GS-18 (n8n execution #6): the row was created at classification (`sending`) and updated in place to `dry_run_not_sent` with recipients `Jordi, Laura`. GS-18 also matched the golden set (urgent, staff_identified, en).
-5. **Not yet tested live:** a real Telegram send, the email fallbacks and the Gemini-down path. These need dry run off and the email recipients set.
+5. **Batching (14 per minute). Tested.** See section 4.
+6. **Live Telegram send. Tested.** GS-07 (cockroach) was sent to Telegram for Jordi and Laura (Monday), status `sent` in the log and the sheet.
+7. **Not yet tested live:** the email fallbacks (Telegram down) and the Gemini-down path.
+
+## 4. Batching test: 14 reviews per minute
+
+**Date:** 30 Nov 2026, 12:40 Europe/Madrid · main execution #8 · dry run on · 30 new golden-set reviews
+
+| Batch | Reviews | Sub-workflow ran | Then |
+|---|---|---|---|
+| 1 | 14 (oldest first) | 12:40:24 – 12:40:39 | waited 60 s |
+| 2 | 14 | 12:41:39 – 12:41:54 | waited 60 s |
+| 3 | 2 | 12:42:54 – 12:42:59 | no wait (last batch) |
+
+- Each batch starts 60 s after the previous one ends, so Gemini never receives more than 14 calls in a minute. Total run: 2 min 37 s.
+- Every review was logged exactly once, with the right `batch_no`, in the data table and the Google Sheet.
+- **Classification: 30 / 30 match the golden set** on category, urgent reasons, staff identified, language and needs_check (15 urgent, 12 routine, 3 positive). 14 urgent reviews would have alerted (dry run); GS-21 (20 days old) was correctly not alerted.
+- **Cap per run** (offline test of the same code with 300 fake reviews, 1 already logged, 1 duplicate): 280 processed in 20 batches of 14, 19 deferred to the next poll, oldest first, duplicate removed, phone numbers stripped.
+- Bug found and fixed: dates were written to the sheet with extra quote marks.

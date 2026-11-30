@@ -86,7 +86,7 @@ const items = $input.all();
 const out = [];
 
 for (let i = 0; i < items.length; i++) {
-  const src = $('Dedupe, Add Facts & Strip PII').itemMatching(i).json;
+  const src = $('Review or Held Message?').itemMatching(i).json;
   const raw = extractText(items[i].json);
   const parsed = parse(raw);
   const errs = validate(parsed);
@@ -104,6 +104,7 @@ for (let i = 0; i < items.length; i++) {
 
   const rec = {
     review_id: src.review_id,
+    batch_no: src.batch_no,
     rating: src.rating,
     age_days: src.age_days,
     posted_at: src.posted_at,

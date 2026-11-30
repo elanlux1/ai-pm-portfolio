@@ -1,7 +1,9 @@
 // Night alerts are held until opening time (PRD §5).
-// Chat IDs are never put on items: the Telegram node reads them from Config by recipient name.
-// Runs on every poll: if the café is open now, release every held alert.
+// Chat IDs are never put on items: the Telegram node resolves them by recipient name.
+// Runs on every poll: if the café is open now, release every held alert to the batch
+// sub-workflow (kind = 'send'), which handles dry run, Telegram, fallback and logging.
 // Recipients follow the day of sending (Mon + Tue: Jordi AND Laura).
+const cfg = $('Config').first().json;
 const now = DateTime.now().setZone('Europe/Madrid');
 
 function isOpen(dt) {
@@ -21,6 +23,8 @@ $input.all().forEach((item, i) => {
   for (const r of recipients) {
     out.push({
       json: {
+        kind: 'send',
+        dry_run: cfg.dry_run === true,
         review_id: item.json.review_id,
         recipient_name: r.name,
         recipients: names,

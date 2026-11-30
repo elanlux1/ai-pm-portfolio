@@ -1,57 +1,74 @@
 # Café Sol Review Radar: n8n workflows (MVP)
 
-Built to PRD v0.7 (`../docs/01-opportunity.md`) with prompt v3 (`../prompts/prompt.md`, copied word for word into the Gemini node's system message).
+Built to PRD v0.7 (`../docs/01-opportunity.md`) with prompt v3 (`../prompts/prompt.md`, copied word for word into the Gemini node's system message). Model: Gemini 3.5 Flash-Lite, temperature 0, one call per review.
 
 | File | n8n workflow | Status |
 |---|---|---|
-| `a-ingest-classify.workflow.ts` | Café Sol · Review Radar · Ingest & classify | Built, smoke-tested, **dry run on** (nothing is sent) |
-| `d-error-handler.workflow.ts` | Café Sol · Review Radar · Error handler | Built, not published (needs operator email) |
-| `code-nodes/*.js` | Readable copies of the Code nodes inside workflow A | — |
+| `a-ingest-classify.workflow.ts` | Café Sol · Review Radar · Ingest & classify | Live (published, dry run off) |
+| `b-process-batch.workflow.ts` | Café Sol · Review Radar · Process review batch (sub-workflow) | Live (published) |
+| `d-error-handler.workflow.ts` | Café Sol · Review Radar · Error handler | Live (published, linked to A and B) |
+| `code-nodes/*.js` | Readable copies of the Code nodes | — |
 
-The `.workflow.ts` files are n8n Workflow SDK source, the version-controlled definition of each workflow. To get an importable `.json`, open the workflow in n8n and use **Download**.
+The `.workflow.ts` files are n8n Workflow SDK source. To get an importable `.json`, open the workflow in n8n and use **Download**.
 
-## A. Ingest & classify
+## Before importing: replace the placeholders
+
+Personal data and account-specific IDs are scrubbed from this public repo. Replace these with your own:
+
+| Placeholder | What it is | Where |
+|---|---|---|
+| `YOUR_CHAT_ID` | Telegram chat ID for Jordi and for Laura | B: *Send Urgent Alert (Telegram)* |
+| `YOUR_EMAIL` | Fallback email recipient (Laura) and operator | B: two Gmail nodes · D: *Email Operator* |
+| `YOUR_SHEET_ID` | Google Sheet used as the trace log | B: *Trace to Google Sheet* |
+| `YOUR_TABLE_ID` | n8n data table IDs (mock reviews, review log, held alerts) | A, B |
+| `YOUR_CREDENTIAL_ID` | n8n credential IDs (Gemini, Telegram, Gmail, Sheets) | A, B, D |
+| `YOUR_SUBWORKFLOW_ID` | ID of workflow B once imported | A: both *Execute Sub-workflow* nodes |
+
+Chat IDs are never put on items, logs or the sheet. Only the Telegram node holds them.
+
+## A. Ingest & classify (main)
 
 ```
 Schedule (every 30 min, 07:00–21:00 Europe/Madrid) ─┐
-Manual test run ────────────────────────────────────┴─> Config (dry_run, chat IDs)
-   ├─> Get held alerts -> release if café is open -> Dry run? / Telegram
+Manual test run ────────────────────────────────────┴─> Config (dry_run, batch_size 14, max_per_run 280)
+   ├─> Get held alerts -> release if café is open -> B (kind = send)
    └─> Get mock reviews -> Get review log -> Dedupe + age + strip email/phone
-         -> Gemini 3.5 Flash-Lite (temp 0, prompt v3, 1 call/review, 3 attempts)
-              ├─ ok  -> Validate JSON (invalid = needs_check = urgent)
-              │          ├─> Log classification (data table, no names, no review text)
-              │          │      └─> Trace to Google Sheet (append-or-update on review_id)
-              │          └─> Urgent or needs_check, and ≤ 14 days?
-              │                 └─ yes -> Café open now?
-              │                      ├─ yes -> one message per recipient
-              │                      │         (Mon/Tue: Jordi + Laura, else Jordi)
-              │                      │         -> Dry run? -> log only
-              │                      │                    -> Telegram (4 attempts) -> else email Laura
-              │                      └─ no  -> hold until opening
-              └─ error -> log ai_failed (retried next poll) + email Laura raw review once
+         -> oldest first, cap 280 per run (rest waits for the next poll), number batches
+         -> Loop over 14 reviews
+              -> B (kind = review), waits until the batch is fully processed
+              -> Last batch? yes -> done
+                             no  -> Wait 1 minute -> next 14
 ```
 
-Opening hours: Mon–Sat 08:00–20:00, Sun 09:00–15:00. Night alerts are held and released on the first poll after opening.
+**Why batches of 14:** the Gemini plan allows about 15 requests per minute and every review is its own call (prompt v3 unchanged), so at most 14 reviews go to Gemini per minute. Each batch is logged and alerted before the next starts, so an urgent review in batch 1 is not held up by the backlog. A normal poll has 0–2 new reviews and never waits; batching matters for the 90-day first run and for catching up after an outage. The 280 cap (20 batches, about 20 minutes) keeps a run shorter than the 30-minute poll interval, so two runs never pick up the same reviews.
+
+## B. Process review batch (sub-workflow)
+
+```
+When called -> Review or held message?
+  review -> Gemini 3.5 Flash-Lite (3 attempts) -> Validate JSON (invalid = needs_check = urgent)
+              ├─> Log classification -> trace to Google Sheet
+              └─> Urgent or needs_check, and ≤ 14 days?
+                    └─ yes -> Café open now?
+                         ├─ yes -> one message per recipient (Mon/Tue: Jordi + Laura, else Jordi)
+                         └─ no  -> hold until opening
+           error -> log ai_failed (retried next poll) + email Laura the raw review once
+  send   -> Dry run? -> log only
+                      -> Telegram (4 attempts) -> else email Laura
+            -> Log alert status -> trace to Google Sheet
+```
+
+Opening hours: Mon–Sat 08:00–20:00, Sun 09:00–15:00.
 
 ## n8n resources
 
 | Resource | Purpose |
 |---|---|
-| Data table `cafe_sol_mock_reviews` | Mock Google review source (golden-set reviews). Swap this one node for the Google Business Profile API later |
-| Data table `cafe_sol_review_log` | Working log used for dedupe: ID, category, reasons, topics, flags, timestamps, alert status. **No customer names or review text** |
-| Google Sheet "Café Sol" (first tab) | The human-readable trace log (D9). Same 17 columns, one row per review, updated in place when the alert status changes. Fed by Log Classification, Log Alert Status and Log AI Failure. A Sheets outage never blocks alerting (node continues on error) |
+| Data table `cafe_sol_mock_reviews` | Mock Google review source (golden-set reviews). Swap the *Get Mock Reviews* node for the Google Business Profile API later |
+| Data table `cafe_sol_review_log` | Working log used for dedupe: ID, batch_no, labels, flags, timestamps, alert status. No customer names or review text |
 | Data table `cafe_sol_held_alerts` | Alerts waiting for opening time |
-| Credentials | Google Gemini (own API key), Telegram bot, Gmail, Google Sheets |
-
-> The `Trace to Google Sheet` node was added in n8n after `a-ingest-classify.workflow.ts` was exported, so it is not in that file yet. The live workflow in n8n is the source of truth.
-
-## Going live checklist
-
-1. ✅ Email recipients set in workflows A and D (demo: the operator's own address).
-2. ✅ Workflow D published and linked as workflow A's error workflow.
-3. ✅ Google Sheet trace log connected and tested.
-4. ⏳ Set `Config.dry_run` to `false` in workflow A.
-5. ⏳ Publish workflow A so the schedule starts.
+| Google Sheet (first tab) | The human-readable trace log (D9): 18 columns incl. `batch_no`, one row per review, updated in place |
+| Credentials | Google Gemini, Telegram bot, Gmail, Google Sheets |
 
 ## Not in this MVP
 

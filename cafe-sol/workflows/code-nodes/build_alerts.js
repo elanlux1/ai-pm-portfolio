@@ -1,5 +1,5 @@
 // One Telegram message per recipient.
-// Chat IDs are never put on items: the Telegram node reads them from Config by recipient name.
+// Chat IDs are never put on items: the Telegram node resolves them by recipient name.
 // Mon + Tue: Jordi AND Laura (decision D2). Other days: Jordi only.
 const now = DateTime.now().setZone('Europe/Madrid');
 

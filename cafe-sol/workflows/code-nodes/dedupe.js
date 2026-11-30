@@ -3,6 +3,12 @@
 // 2) Skip reviews already in the log (except ones whose AI call failed: retry those).
 // 3) Compute age_days from posted_at.
 // 4) Remove emails and phone numbers before any AI call (GDPR guardrail).
+// 5) Oldest first, cap the run (max_per_run) and number the batches of batch_size
+//    (Gemini limit: 14 calls per minute; the main workflow waits 1 min between batches).
+const cfg = $('Config').first().json;
+const BATCH = Number(cfg.batch_size) || 14;
+const MAX = Number(cfg.max_per_run) || 280;
+
 const reviews = $('Get Mock Reviews').all().map(i => i.json);
 const logRows = $('Get Review Log').all().map(i => i.json).filter(r => r && r.review_id);
 
@@ -15,7 +21,7 @@ const stripPii = (t) => String(t ?? '')
 
 const nowMs = Date.now();
 const seen = new Set();
-const out = [];
+const todo = [];
 
 for (const r of reviews) {
   const id = String(r.review_id ?? '').trim();
@@ -29,17 +35,31 @@ for (const r of reviews) {
   // Unknown date: treat as today (safe default: it can still alert).
   const ageDays = Number.isFinite(postedMs) ? Math.max(0, Math.floor((nowMs - postedMs) / 86400000)) : 0;
 
-  out.push({
-    json: {
-      review_id: id,
-      rating: Number(r.rating),
-      posted_at: r.posted_at,
-      age_days: ageDays,
-      google_url: r.google_url ?? '',
-      review_text_clean: stripPii(r.review_text),
-      prior_fail_count: prior ? Number(prior.ai_fail_count ?? 0) : 0,
-    },
+  todo.push({
+    review_id: id,
+    rating: Number(r.rating),
+    posted_at: r.posted_at,
+    posted_ms: Number.isFinite(postedMs) ? postedMs : nowMs,
+    age_days: ageDays,
+    google_url: r.google_url ?? '',
+    review_text_clean: stripPii(r.review_text),
+    prior_fail_count: prior ? Number(prior.ai_fail_count ?? 0) : 0,
   });
 }
 
-return out;
+// Oldest first, so nothing is starved; anything over the cap waits for the next poll.
+todo.sort((a, b) => a.posted_ms - b.posted_ms);
+const thisRun = todo.slice(0, MAX);
+
+return thisRun.map((r, idx) => {
+  const { posted_ms, ...rest } = r;
+  return {
+    json: {
+      ...rest,
+      kind: 'review',
+      batch_no: Math.floor(idx / BATCH) + 1,
+      dry_run: cfg.dry_run === true,
+      deferred_to_next_poll: Math.max(0, todo.length - MAX),
+    },
+  };
+});

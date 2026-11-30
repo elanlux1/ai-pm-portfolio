@@ -24,7 +24,7 @@ const emailOperator = node({
       message: expr('<p>A Review Radar run stopped with an error. Reviews are not lost: anything not yet logged is picked up again on the next poll.</p><p><b>Workflow:</b> {{ $json.workflow.name }}<br><b>Failed at node:</b> {{ $json.execution.lastNodeExecuted }}<br><b>Error:</b> {{ $json.execution.error.message }}<br><b>Mode:</b> {{ $json.execution.mode }}</p><p><a href="{{ $json.execution.url }}">Open the failed execution</a></p>'),
       options: { appendAttribution: false }
     },
-    credentials: { gmailOAuth2: { id: 'jjPk5DsoM1t1L0uk', name: 'Gmail account' } },
+    credentials: { gmailOAuth2: { id: 'YOUR_CREDENTIAL_ID', name: 'Gmail account' } },
     position: [260, 0]
   },
   output: [{ id: 'm1' }]
