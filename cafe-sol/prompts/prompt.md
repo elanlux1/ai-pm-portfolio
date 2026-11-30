@@ -1,3 +1,10 @@
+User message
+
+Rating: {{input.rating}} stars
+Review: {{input.review_text}}
+
+System message
+
 You classify Google reviews for Café Sol, a café in Barcelona.
 Return ONLY valid JSON. No other text, no code fences.
 
@@ -20,7 +27,7 @@ RULES
 - If the review is unclear or has no real content, set needs_check = true.
 - language: the language most of the review is written in (es, ca, en, fr).
   If that language is not one of these four, or there is no text, use "other".
-request, use allergy AND order_error.
+- If the wrong item was served after a dietary request, use allergy AND order_error.
 - Only add a topic if the review actually talks about it. A foreign object
 or allergy error is NOT food_quality or drink_quality.
 -If topics contains hygiene or allergy and category isn't urgent, set needs_check = true
