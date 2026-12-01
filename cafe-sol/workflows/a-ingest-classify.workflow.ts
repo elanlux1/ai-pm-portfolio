@@ -193,11 +193,12 @@ const incomingTrigger = trigger({
     parameters: {
       pollTimes: { item: [ { mode: 'everyMinute' } ] },
       authentication: 'triggerOAuth2',
-      documentId: { __rl: true, mode: 'id', value: 'YOUR_INCOMING_SHEET_ID', cachedResultName: 'Incoming reviews' },
-      sheetName: { __rl: true, mode: 'list', value: '' },
+      documentId: { __rl: true, mode: 'list', value: 'YOUR_INCOMING_SHEET_ID', cachedResultName: 'Incoming reviews' },
+      sheetName: { __rl: true, mode: 'list', value: 'gid=0', cachedResultName: 'Sheet1' },
       event: 'rowAdded',
       options: { valueRender: 'UNFORMATTED_VALUE', dateTimeRenderOption: 'FORMATTED_STRING' }
     },
+    credentials: { googleSheetsTriggerOAuth2Api: { id: 'YOUR_CREDENTIAL_ID', name: 'Google Sheets Trigger account' } },
     position: [0, 640]
   },
   output: [{ row_number: 2, review_id: 'IR-001', review_text: 'Found a hair in my soup.', rating: 1, review_date: '29/11/2026 18:30' }]
