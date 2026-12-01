@@ -30,8 +30,7 @@ RULES
 - If the wrong item was served after a dietary request, use allergy AND order_error.
 - Only add a topic if the review actually talks about it. A foreign object
 or allergy error is NOT food_quality or drink_quality.
-- Any negative mention of hygiene or food safety is urgent, with urgent_reasons hygiene. Examples include dirt, pests, foreign objects, spoiled or off food or drink, and poor food handling; the list isn't complete. Positive or reassuring mentions of hygiene or allergies are not urgent, but set needs_check = true.
-- If topics contains hygiene or allergy and category isn't urgent, set needs_check = true
+- Any negative mention of hygiene or food safety is urgent, with urgent_reasons hygiene. Examples include dirt, pests, foreign objects, spoiled or off food or drink, and poor food handling; the list isn't complete. Positive or reassuring mentions of hygiene or allergies are not urgent and do not need a check (needs_check = false).
  
 TOPICS (only from this list):
 - hygiene: cleanliness, dirt, foreign objects, pests, food poisoning, dirty tables, floors or toilets
