@@ -1,6 +1,6 @@
 # Café Sol Review Radar: n8n workflows (MVP)
 
-Built to PRD v0.7 (`../docs/01-PRD.0.4.md`) with prompt v3 (`../prompts/prompt.md`, copied word for word into the Gemini node's system message). Model: Gemini 3.5 Flash-Lite, temperature 0, one call per review.
+Built to PRD v0.7 (`../docs/01-PRD.0.4.md`) with prompt v6 (`../evals/prompt-v6.md`, copied word for word into the Gemini node's system message; tested in `../evals/eval-report.md` §10). Model: Gemini 3.5 Flash-Lite, temperature 0, one call per review.
 
 | File | n8n workflow | Status |
 |---|---|---|
@@ -46,7 +46,7 @@ Sheets trigger: row added in "Incoming reviews"   │
 
 **Incoming reviews sheet:** a separate spreadsheet with columns `review_id, review_text, rating, review_date`. The Google Sheets Trigger (event *Row added*, polled every minute) only reads it; nothing in these workflows writes to it. *Map Incoming Rows* turns each row into the same shape as *Get Mock Reviews*: an empty `review_date` (or one it cannot read) becomes now, an empty `review_id` becomes a stable `IN-<row>-<hash>`, and blank rows are skipped. Dedupe then skips anything already in the log, so a re-sent row is never processed twice. The trigger path does not run *Config*; Dedupe reads Config's parameters directly, so `dry_run` stays a single switch. Traces still go to the Cafe-sole sheet.
 
-**Why batches of 14:** the Gemini plan allows about 15 requests per minute and every review is its own call (prompt v3 unchanged), so at most 14 reviews go to Gemini per minute. Each batch is logged and alerted before the next starts, so an urgent review in batch 1 is not held up by the backlog. A normal poll has 0–2 new reviews and never waits; batching matters for the 90-day first run and for catching up after an outage. The 280 cap (20 batches, about 20 minutes) keeps a run shorter than the 30-minute poll interval, so two runs never pick up the same reviews.
+**Why batches of 14:** the Gemini plan allows about 15 requests per minute and every review is its own call (prompt v6), so at most 14 reviews go to Gemini per minute. Each batch is logged and alerted before the next starts, so an urgent review in batch 1 is not held up by the backlog. A normal poll has 0–2 new reviews and never waits; batching matters for the 90-day first run and for catching up after an outage. The 280 cap (20 batches, about 20 minutes) keeps a run shorter than the 30-minute poll interval, so two runs never pick up the same reviews.
 
 ## B. Process review batch (sub-workflow)
 

@@ -16,6 +16,6 @@ return {
     alert_status: 'ai_failed',
     error_message: typeof err === 'string' ? err : (err && err.message) || 'unknown error',
     classified_at: DateTime.now().setZone('Europe/Madrid').toISO(),
-    model: 'models/gemini-3.5-flash-lite / prompt v3',
+    model: 'models/gemini-3.5-flash-lite / prompt v6',
   },
 };

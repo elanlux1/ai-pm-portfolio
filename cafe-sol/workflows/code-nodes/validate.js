@@ -8,7 +8,7 @@ const REASONS = ['hygiene', 'allergy', 'staff_identified'];
 const TOPICS = ['hygiene', 'allergy', 'service_speed', 'order_error', 'staff_attitude', 'staff_praise', 'food_quality', 'drink_quality', 'price', 'atmosphere'];
 const LANGS = ['es', 'ca', 'en', 'fr', 'other'];
 const MODEL = 'models/gemini-3.5-flash-lite';
-const PROMPT_VERSION = 'v3';
+const PROMPT_VERSION = 'v6';
 const URGENT_TOPICS = ['hygiene', 'allergy'];
 
 const now = DateTime.now().setZone('Europe/Madrid');
