@@ -215,7 +215,7 @@ const mapIncoming = node({
   output: [{ review_id: 'IR-001', review_text: 'Found a hair in my soup.', rating: 1, posted_at: '2026-11-29T17:30:00.000Z', google_url: '', review_id_generated: false, review_date_defaulted: false }]
 });
 
-const noteOverview = sticky('## Café Sol Review Radar: Ingest & classify (MVP)\n\nPRD v0.7 · prompt v3 · Gemini 3.5 Flash-Lite, temp 0, 1 call per review.\n\n1. Poll every 30 min, 07:00-21:00 Europe/Madrid\n2. Release held night alerts once the café opens\n3. Fetch -> dedupe -> strip emails/phones -> oldest first, max 280 per run\n4. Loop: 14 reviews -> Process batch sub-workflow -> wait 1 min (skipped after the last batch)\n\n**Safety:** Config.dry_run = true -> nothing is sent.', [], { color: 4, position: [-40, -420], width: 520, height: 340 });
+const noteOverview = sticky('## Café Sol Review Radar: Ingest & classify (MVP)\n\nPRD v0.7 · prompt v6 · Gemini 3.5 Flash-Lite, temp 0, 1 call per review.\n\n1. Poll every 30 min, 07:00-21:00 Europe/Madrid\n2. Release held night alerts once the café opens\n3. Fetch -> dedupe -> strip emails/phones -> oldest first, max 280 per run\n4. Loop: 14 reviews -> Process batch sub-workflow -> wait 1 min (skipped after the last batch)\n\n**Safety:** Config.dry_run = true -> nothing is sent.', [], { color: 4, position: [-40, -420], width: 520, height: 340 });
 
 export default workflow('cafe-sol-ingest-v2', 'Café Sol · Review Radar · Ingest & classify')
   .add(scheduleTrigger)
